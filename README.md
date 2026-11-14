@@ -22,7 +22,7 @@ configuring the AI clients themselves is out of scope here.
 1. Install JDK 25+.
 2. Download `redmine-mcp-server.jar` from the [latest release](https://github.com/igorolv/redmine-mcp-server/releases/latest),
    or build it yourself: `./gradlew bootJar` (see [Build](#build)). A [Docker image](#docker) is
-   published as well.
+   published as well, and [JBang](#jbang) can fetch the JAR and a JDK for you.
 3. Obtain `REDMINE_URL` and `REDMINE_API_KEY` (see [Configuration](#configuration)).
 4. Verify that the JAR starts (see [Smoke Test](#smoke-test)).
 5. Add the JAR to your client's MCP configuration (see [Connecting to an AI Client](#connecting-to-an-ai-client)).
@@ -349,6 +349,40 @@ docker run -i --rm   -e REDMINE_URL=https://redmine.example.com   -e REDMINE_API
 The same command is what an MCP client should launch (`-i` keeps stdin open for the stdio
 transport). Mount a host directory at `/data` to keep logs and issue snapshots between runs.
 To build the image locally: `docker build -t redmine-mcp-server .`
+
+### JBang
+
+[JBang](https://www.jbang.dev/) downloads the released JAR, and a JDK when none of version 25 or
+newer is installed, then starts the server as an ordinary local process:
+
+```bash
+jbang --quiet redmine-mcp-server@igorolv/redmine-mcp-server
+```
+
+Without JBang installed, Node.js can fetch it:
+`npx -y @jbangdev/jbang --quiet redmine-mcp-server@igorolv/redmine-mcp-server`.
+
+Either command is what an MCP client should launch, with `REDMINE_URL` and `REDMINE_API_KEY` in
+its `env` as for the JAR:
+
+```json
+{
+  "command": "jbang",
+  "args": ["--quiet", "redmine-mcp-server@igorolv/redmine-mcp-server"],
+  "env": {
+    "REDMINE_URL": "https://redmine.example.com",
+    "REDMINE_API_KEY": "your_api_key"
+  }
+}
+```
+
+- Keep `--quiet`: it stops JBang from printing its own messages while the client talks to the
+  server over stdin/stdout.
+- The first start downloads the JAR, and possibly a JDK, so a client with a short startup timeout
+  may report a failure once. Run the command in a terminal first, then register it.
+- The alias names one released version; `jbang-catalog.json` in this repository is updated with
+  every release. JBang caches what it downloads: if it keeps starting an older version, run
+  `jbang cache clear`.
 
 ### Logs
 

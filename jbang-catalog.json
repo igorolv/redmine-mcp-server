@@ -1,0 +1,11 @@
+{
+  "catalogs": {},
+  "aliases": {
+    "redmine-mcp-server": {
+      "script-ref": "https://github.com/igorolv/redmine-mcp-server/releases/download/v0.1.1/redmine-mcp-server.jar",
+      "description": "Redmine for AI agents: issues, projects, wiki, attachments, time entries and release analytics",
+      "java": "25+"
+    }
+  },
+  "templates": {}
+}
