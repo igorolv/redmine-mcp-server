@@ -200,6 +200,40 @@ class IssueMutationServiceTest {
         verifyNoInteractions(mutationClient);
     }
 
+    @Test
+    void shouldAddMissingWatcherAndVerifySubscription() {
+        when(client.getIssueWatchers(123)).thenReturn(List.of()).thenReturn(List.of(new IdName(5, "Watcher")));
+
+        assertThat(service.addIssueWatcher(123, 5).userId()).isEqualTo(5);
+        verify(mutationClient).addIssueWatcher(123, 5);
+    }
+
+    @Test
+    void shouldSkipWriteForExistingWatcher() {
+        when(client.getIssueWatchers(123)).thenReturn(List.of(new IdName(5, "Watcher")));
+
+        assertThat(service.addIssueWatcher(123, 5).issueId()).isEqualTo(123);
+        verifyNoInteractions(mutationClient);
+    }
+
+    @Test
+    void shouldReportWatcherThatRedmineDidNotAdd() {
+        when(client.getIssueWatchers(123)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.addIssueWatcher(123, 5))
+                .hasMessageContaining("did not confirm user 5");
+        verify(mutationClient).addIssueWatcher(123, 5);
+    }
+
+    @Test
+    void shouldSkipWriteWhenWatcherListIsUnavailable() {
+        when(client.getIssueWatchers(123)).thenReturn(null);
+
+        assertThatThrownBy(() -> service.addIssueWatcher(123, 5))
+                .hasMessageContaining("View watchers list permission");
+        verifyNoInteractions(mutationClient);
+    }
+
     private IssueFields fields(String projectId, String subject, String description, String customFieldsJson) {
         return new IssueFields(
                 projectId, null, null, null, subject, description,

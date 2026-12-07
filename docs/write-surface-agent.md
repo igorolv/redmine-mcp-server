@@ -13,6 +13,7 @@ no MCP tool may issue `POST`, `PUT`, `DELETE` or `PATCH`. With writes enabled, o
 | `createIssue` | Create an issue. The created-issue description may receive its configured AI prefix. |
 | `updateIssue` | Update an issue; do not apply the created-issue description prefix. |
 | `createIssueRelation` | Create one relation between two existing issues with `POST /issues/{id}/relations.json`. Return the relation in Redmine's stored direction and refresh both issue snapshots after success. |
+| `addIssueWatcher` | Subscribe one existing user to one issue. Verify the subscription through the issue's watcher list. |
 | `addIssueNote` | Add a note to an issue. |
 | `attachFileToIssue` | Upload and attach a file to an issue. |
 | `createTimeEntry` | Create an entry for the API-key user. |
@@ -26,10 +27,15 @@ conversation. The compatibility baseline is Redmine 4.0.4. Write tools are gated
 `redmine-mcp.write.enabled` / `REDMINE_MCP_WRITE_ENABLED`, which defaults to `true` and is switched
 off with `false`; keep this write gate separate from the `redmine-mcp.tools.*` group toggles.
 
+Project configuration and membership are managed directly in Redmine.
+
 For `createIssueRelation`, map the MCP read aliases `blocked_by` and `duplicated_by` to Redmine's
 `blocked` and `duplicated` values before sending the request. Redmine enforces its own relation
 permissions, project settings, and validation rules. Scheduling relations can change issue dates.
 If the outcome is uncertain, use `getIssue` to check the relation before retrying.
+
+Redmine 4.0.4 can return success for a watcher it did not add. Check the watcher list
+before and after the write. An existing subscription needs no write.
 
 ## AI content markers
 

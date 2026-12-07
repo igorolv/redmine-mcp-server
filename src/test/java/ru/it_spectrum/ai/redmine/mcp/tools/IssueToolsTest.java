@@ -53,6 +53,29 @@ class IssueToolsTest {
                 TestCompression.issueCompression(properties));
     }
 
+    @Test
+    void shouldListWatcherIdsAndNames() {
+        when(client.getIssueWatchers(123)).thenReturn(List.of(new IdName(5, "Watcher")));
+
+        assertThat(ToolJsonTestSupport.stringify(tools.listIssueWatchers(123)))
+                .isEqualTo("{\"items\":[{\"id\":5,\"name\":\"Watcher\"}]}");
+        verify(client, never()).getIssue(123);
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenIssueHasNoWatchers() {
+        when(client.getIssueWatchers(123)).thenReturn(List.of());
+
+        assertThat(ToolJsonTestSupport.stringify(tools.listIssueWatchers(123))).isEqualTo("{\"items\":[]}");
+    }
+
+    @Test
+    void shouldReportUnavailableWatcherList() {
+        when(client.getIssueWatchers(123)).thenReturn(null);
+
+        assertThatThrownBy(() -> tools.listIssueWatchers(123)).hasMessageContaining("View watchers list permission");
+    }
+
     // --- getMyIssues ---
 
     @Test

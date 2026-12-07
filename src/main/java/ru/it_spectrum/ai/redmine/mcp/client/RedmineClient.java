@@ -8,6 +8,7 @@ import ru.it_spectrum.ai.redmine.mcp.client.model.IdName;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineAttachment;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssue;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueSummary;
+import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueWatchers;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineMembership;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineProject;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineQuery;
@@ -81,6 +82,14 @@ public class RedmineClient {
                 .body(RedmineIssue.Single.class);
 
         return response != null ? response.issue() : null;
+    }
+
+    public List<IdName> getIssueWatchers(int issueId) {
+        var response = restClient.get()
+                .uri("/issues/{id}.json?include=watchers", issueId)
+                .retrieve()
+                .body(RedmineIssueWatchers.Single.class);
+        return response != null && response.issue() != null ? response.issue().watchers() : null;
     }
 
     /**

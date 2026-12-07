@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import ru.it_spectrum.ai.redmine.mcp.client.model.IdName;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineCustomFieldValue;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueMutation;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueRelationMutation;
@@ -40,6 +41,7 @@ class RedmineMutationClientTest {
 
     private MockRestServiceServer server;
     private RedmineMutationClient client;
+    private RedmineClient readClient;
 
     @BeforeEach
     void setUp() {
@@ -47,7 +49,9 @@ class RedmineMutationClientTest {
                 .baseUrl("http://redmine.test")
                 .defaultHeader("Content-Type", "application/json");
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new RedmineMutationClient(builder.build(), new JsonConfig().redmineMcpObjectMapper());
+        var restClient = builder.build();
+        client = new RedmineMutationClient(restClient, new JsonConfig().redmineMcpObjectMapper());
+        readClient = new RedmineClient(restClient);
     }
 
     @Test
@@ -120,6 +124,23 @@ class RedmineMutationClientTest {
                 .isInstanceOf(RedmineMutationException.class)
                 .hasMessageContaining("HTTP 422")
                 .hasMessageContaining("Related issue is not in the same project");
+        server.verify();
+    }
+
+    @Test
+    void shouldSendWatcherIdAndReadTheWatcherList() {
+        server.expect(requestTo("http://redmine.test/issues/123/watchers.json"))
+                .andExpect(method(POST))
+                .andExpect(content().json("{\"user_id\":5}", STRICT))
+                .andRespond(withSuccess());
+        server.expect(requestTo("http://redmine.test/issues/123.json?include=watchers"))
+                .andRespond(withSuccess("""
+                        {"issue":{"id":123,"watchers":[{"id":5,"name":"Watcher"}]}}
+                        """, MediaType.APPLICATION_JSON));
+
+        client.addIssueWatcher(123, 5);
+
+        assertThat(readClient.getIssueWatchers(123)).containsExactly(new IdName(5, "Watcher"));
         server.verify();
     }
 

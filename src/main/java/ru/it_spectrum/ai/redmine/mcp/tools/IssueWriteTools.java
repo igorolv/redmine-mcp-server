@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import ru.it_spectrum.ai.redmine.mcp.api.IssueMutationResult;
 import ru.it_spectrum.ai.redmine.mcp.api.IssueRelationResult;
+import ru.it_spectrum.ai.redmine.mcp.api.IssueWatcherResult;
 import ru.it_spectrum.ai.redmine.mcp.service.IssueMutationService;
 import ru.it_spectrum.ai.redmine.mcp.service.IssueMutationService.IssueFields;
 
@@ -131,6 +132,29 @@ public class IssueWriteTools {
             return result;
         } catch (RuntimeException e) {
             ToolLogger.failed(log, "createIssueRelation", start, e.getMessage());
+            throw e;
+        }
+    }
+
+    @McpTool(
+            description = "Subscribe a user to an issue's updates. You can call this directly even if the user may already be watching.",
+            generateOutputSchema = true,
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = false, destructiveHint = false, idempotentHint = true)
+    )
+    public IssueWatcherResult addIssueWatcher(
+            @McpToolParam(description = "") int issueId,
+            @McpToolParam(description = "From listProjectMembers, or getCurrentUser for the connected Redmine account")
+            int userId
+    ) {
+        log.info("Tool call: addIssueWatcher (issueId={}, userId={})", issueId, userId);
+        long start = System.nanoTime();
+        try {
+            var result = mutationService.addIssueWatcher(issueId, userId);
+            ToolLogger.completed(log, "addIssueWatcher", start);
+            return result;
+        } catch (RuntimeException e) {
+            ToolLogger.failed(log, "addIssueWatcher", start, e.getMessage());
             throw e;
         }
     }

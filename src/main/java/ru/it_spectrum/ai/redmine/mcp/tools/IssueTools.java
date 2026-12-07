@@ -10,6 +10,7 @@ import ru.it_spectrum.ai.redmine.mcp.api.Issue;
 import ru.it_spectrum.ai.redmine.mcp.api.IssuePage;
 import ru.it_spectrum.ai.redmine.mcp.api.Journal;
 import ru.it_spectrum.ai.redmine.mcp.api.MyIssues;
+import ru.it_spectrum.ai.redmine.mcp.api.RefList;
 import ru.it_spectrum.ai.redmine.mcp.config.RedmineMcpProperties;
 import ru.it_spectrum.ai.redmine.mcp.service.IssueJournalNotFoundException;
 import ru.it_spectrum.ai.redmine.mcp.service.IssueNotFoundException;
@@ -166,6 +167,24 @@ public class IssueTools {
 
     public Issue getIssue(int issueId) {
         return getIssue(issueId, null);
+    }
+
+    @McpTool(
+            description = "Find who is subscribed to an issue's updates.",
+            generateOutputSchema = true,
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true)
+    )
+    public RefList listIssueWatchers(@McpToolParam(description = "") int issueId) {
+        log.info("Tool call: listIssueWatchers (issueId={})", issueId);
+        long start = System.nanoTime();
+        try {
+            var result = RefList.of(issueService.listIssueWatchers(issueId));
+            ToolLogger.completed(log, "listIssueWatchers", start);
+            return result;
+        } catch (RuntimeException e) {
+            ToolLogger.failed(log, "listIssueWatchers", start, e.getMessage());
+            throw e;
+        }
     }
 
     @McpTool(

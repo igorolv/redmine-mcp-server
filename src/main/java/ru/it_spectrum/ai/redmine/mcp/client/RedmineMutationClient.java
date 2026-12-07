@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClientResponseException;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssue;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueMutation;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueRelationMutation;
+import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueWatchers;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineTimeEntry;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineTimeEntryMutation;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineWikiPageMutation;
@@ -64,6 +65,17 @@ public class RedmineMutationClient {
                 .retrieve()
                 .body(RedmineIssueRelationMutation.CreateResponse.class));
         return response != null ? response.relation() : null;
+    }
+
+    public void addIssueWatcher(int issueId, int userId) {
+        byte[] body = jsonBody(new RedmineIssueWatchers.Request(userId));
+        execute(() -> restClient.post()
+                .uri("/issues/{id}/watchers.json", issueId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .contentLength(body.length)
+                .body(body)
+                .retrieve()
+                .toBodilessEntity());
     }
 
     public void updateIssue(int issueId, RedmineIssueMutation.Fields fields) {

@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import ru.it_spectrum.ai.redmine.mcp.api.IssueMutationResult;
 import ru.it_spectrum.ai.redmine.mcp.api.IssueRelationResult;
+import ru.it_spectrum.ai.redmine.mcp.api.IssueWatcherResult;
 import ru.it_spectrum.ai.redmine.mcp.client.RedmineClient;
 import ru.it_spectrum.ai.redmine.mcp.client.RedmineMutationClient;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineAttachment;
@@ -98,6 +99,26 @@ public class IssueMutationService {
         refreshAfterWrite(issueToId, source);
         return new IssueRelationResult(created.id(), created.issueId(), created.issueToId(),
                 created.relationType(), created.delay());
+    }
+
+    public IssueWatcherResult addIssueWatcher(int issueId, int userId) {
+        if (issueId <= 0 || userId <= 0) {
+            throw new IllegalArgumentException("issueId and userId must be positive");
+        }
+        var watchers = client.getIssueWatchers(issueId);
+        if (watchers == null) {
+            throw new IllegalStateException("Cannot verify watchers for issue #%d. Check the View watchers list permission."
+                    .formatted(issueId));
+        }
+        if (watchers.stream().noneMatch(watcher -> watcher.id() == userId)) {
+            mutationClient.addIssueWatcher(issueId, userId);
+            var updated = client.getIssueWatchers(issueId);
+            if (updated == null || updated.stream().noneMatch(watcher -> watcher.id() == userId)) {
+                throw new IllegalStateException("Redmine did not confirm user %d as a watcher of issue #%d"
+                        .formatted(userId, issueId));
+            }
+        }
+        return new IssueWatcherResult(issueId, userId);
     }
 
     public IssueMutationResult addIssueNote(int issueId, String notes) {

@@ -85,6 +85,18 @@ public class IssueService {
         return Optional.of(result);
     }
 
+    public List<Ref> listIssueWatchers(int issueId) {
+        if (issueId <= 0) {
+            throw new IllegalArgumentException("issueId must be positive");
+        }
+        var watchers = client.getIssueWatchers(issueId);
+        if (watchers == null) {
+            throw new IllegalStateException("Cannot read watchers for issue #%d. Check the View watchers list permission."
+                    .formatted(issueId));
+        }
+        return watchers.stream().map(Ref::from).toList();
+    }
+
     public Journal getJournal(int issueId, int journalId) {
         var issue = client.getIssue(issueId);
         if (issue == null) {

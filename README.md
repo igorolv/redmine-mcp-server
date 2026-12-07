@@ -54,7 +54,7 @@ over stdin/stdout.
 
 ## Tools
 
-The server exports **32 read-only MCP tools** plus **8 write tools** by default. Set
+The server exports **33 read-only MCP tools** plus **9 write tools** by default. Set
 `REDMINE_MCP_WRITE_ENABLED=false` to remove the write tools and run fully read-only.
 
 ### User
@@ -79,6 +79,7 @@ The server exports **32 read-only MCP tools** plus **8 write tools** by default.
 | `listIssues` | Issue list with filters: project, status, tracker, assignee, priority, version, saved query, custom fields (`customFieldFilters` in `cf_<id>=value` format), sorting |
 | `searchIssues` | Full-text issue search with detailed results |
 | `getIssue` | Issue details: description, status, assignee, dates, notes, relations, custom fields, attachments, linked revisions (`changesets`). Parameters: `issueId`, `focus` (`default`, `implementation`, `timeline`, `full`; optional) |
+| `listIssueWatchers` | Lists watcher IDs and names for one issue. Requires the **View watchers list** permission |
 | `getIssueJournal` | A single complete issue journal note/event without response compression. Parameters: `issueId`, `journalId` |
 | `getMyIssues` | Issues of the current user. Parameters: `projectId`, `statusId`, `sort`, `limit`, `offset` |
 | `getIssueTree` | Parent chain and subtasks. `root` and `ancestors` keep the `Issue` JSON shape but contain compact context; call `getIssue` for full details or relations. Parameters: `issueId`, `depth` (default 2, max 5) |
@@ -93,6 +94,7 @@ These tools appear in `tools/list` by default; set `REDMINE_MCP_WRITE_ENABLED=fa
 | `createIssue` | Creates an issue. Supports core Redmine fields and custom fields via `customFieldsJson` |
 | `updateIssue` | Partially updates the specified fields of an existing issue |
 | `createIssueRelation` | Creates a relation from `issueId` to `issueToId` and returns the stored relation, including `relationId` |
+| `addIssueWatcher` | Subscribes one user to an issue. An existing subscription counts as success. Use `listIssueWatchers` to see current subscriptions |
 | `addIssueNote` | Adds a note to the issue journal |
 | `attachFileToIssue` | Uploads a file from any readable local path and attaches it to the issue |
 | `createTimeEntry` | Creates a time entry for the user from `REDMINE_API_KEY`; accepts exactly one of `issueId`/`projectId`, hours, date, activity, comment, and custom fields |
@@ -178,7 +180,7 @@ model actually needs remain.
 
 | Variable | Group (tools) |
 |---|---|
-| `REDMINE_MCP_TOOLS_ISSUE` | Issues (core): `listIssues`, `searchIssues`, `getIssue`, `getMyIssues`, `getIssueJournal` |
+| `REDMINE_MCP_TOOLS_ISSUE` | Issues (core): `listIssues`, `searchIssues`, `getIssue`, `getMyIssues`, `getIssueJournal`, `listIssueWatchers` |
 | `REDMINE_MCP_TOOLS_ISSUE_STRUCTURE` | Issue structure/history: `getIssueTree`, `getIssueHistory` |
 | `REDMINE_MCP_TOOLS_PROJECT` | Projects: `listProjects`, `getProject`, `listProjectMembers`, `listVersions` |
 | `REDMINE_MCP_TOOLS_SEARCH` | Search: `searchAll` |
@@ -471,7 +473,7 @@ communicates with it via `stdin/stdout`.
 ### Access Model
 
 - The server uses the permissions of the Redmine user whose API key is set in `REDMINE_API_KEY`.
-- Eight explicitly listed write tools for issues, time entries, and wiki are available by default;
+- Nine explicitly listed write tools for issues, time entries, and wiki are available by default;
   set `REDMINE_MCP_WRITE_ENABLED=false` to run fully read-only. The server neither extends the API
   user's rights nor bypasses the Redmine workflow.
 - Accessible projects, issues, attachments, and time entries are determined by the user's permissions
@@ -671,8 +673,8 @@ Integration tests require a reachable Redmine and real test data. Unit tests exc
 │       ├── IncidentPrompts.java           — 4 MCP prompts for issue investigation
 │       ├── IssueAnalyticsTools.java       — 2 issue-analytics MCP tools (blocker chain, stale)
 │       ├── IssueStructureTools.java       — 2 MCP tools: issue tree and change history
-│       ├── IssueTools.java                — 5 core issue MCP tools
-│       ├── IssueWriteTools.java           — 5 issue-write MCP tools
+│       ├── IssueTools.java                — 6 core issue MCP tools
+│       ├── IssueWriteTools.java           — 6 issue-write MCP tools
 │       ├── ProjectTools.java              — 4 project MCP tools
 │       ├── ReferenceDataTools.java        — 6 reference-data MCP tools
 │       ├── ReleaseAnalyticsTools.java     — 5 release/project analytics MCP tools
