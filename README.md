@@ -19,10 +19,12 @@ entries, and reference data.
 This documentation covers installing and connecting Redmine MCP Server itself. Installing and
 configuring the AI clients themselves is out of scope here.
 
+For alternative ways to launch the server, see [Docker](#docker) and [JBang](#jbang). To run the
+JAR directly, follow these steps.
+
 1. Install JDK 25+.
 2. Download `redmine-mcp-server.jar` from the [latest release](https://github.com/igorolv/redmine-mcp-server/releases/latest),
-   or build it yourself: `./gradlew bootJar` (see [Build](#build)). A [Docker image](#docker) is
-   published as well, and [JBang](#jbang) can fetch the JAR and a JDK for you.
+   or build it with `./gradlew bootJar` (see [Build](#build)).
 3. Obtain `REDMINE_URL` and `REDMINE_API_KEY` (see [Configuration](#configuration)).
 4. Verify that the JAR starts (see [Smoke Test](#smoke-test)).
 5. Add the JAR to your client's MCP configuration (see [Connecting to an AI Client](#connecting-to-an-ai-client)).
@@ -203,7 +205,7 @@ substitution keeps working.
 
 ## Tech Stack
 
-- Java 25, Spring Boot 4.2.0-M2, Spring AI MCP 2.1.0-M1 (stdio transport)
+- Java 25, Spring Boot 4.2.0, Spring AI MCP 2.1.0 (stdio transport)
 - Apache PDFBox 3.0.5 — text extraction from PDFs
 - Apache POI 5.4.0 — text extraction from Word, Excel, PowerPoint
 - Apache Tika 3.2.0 (core + parsers-standard) — fallback parser and metadata extraction
@@ -340,15 +342,42 @@ and no immediate process exit. Press `Ctrl+C` to stop.
 
 ### Docker
 
-The image is published to GHCR with every release:
+Set `REDMINE_URL` and `REDMINE_API_KEY` in the environment. The image is published to GHCR with
+every release.
 
 ```bash
-docker run -i --rm   -e REDMINE_URL=https://redmine.example.com   -e REDMINE_API_KEY=your_key   ghcr.io/igorolv/redmine-mcp-server:latest
+docker run -i --rm -e REDMINE_URL -e REDMINE_API_KEY -v redmine-mcp-data:/data ghcr.io/igorolv/redmine-mcp-server:latest
 ```
 
-The same command is what an MCP client should launch (`-i` keeps stdin open for the stdio
-transport). Mount a host directory at `/data` to keep logs and issue snapshots between runs.
-To build the image locally: `docker build -t redmine-mcp-server .`
+To build and run from this repository with Docker Compose, use these commands from the repository
+root.
+
+```bash
+docker compose build
+docker compose run --rm -T redmine-mcp-server
+```
+
+Compose keeps logs and issue snapshots in the `redmine-mcp-data` volume between runs. Set
+`REDMINE_MCP_WRITE_ENABLED=false` in the environment to run Compose in read-only mode. For
+`docker run`, pass `-e REDMINE_MCP_WRITE_ENABLED=false` before the image name.
+
+An MCP client can launch either run command. For Compose, set the client's working directory to
+the repository root or pass `-f /absolute/path/to/compose.yaml` before `run`. Keep `-i` for
+`docker run` and `-T` for Compose so the MCP client exchanges JSON-RPC over stdio without a
+pseudo-terminal.
+
+The Redmine URL must be reachable from the container. Attachment responses return `localPath` and
+`fileUri` inside the container. To open those files on the host, use a bind mount in place of the
+named volume.
+
+```bash
+docker compose run --rm -T -v "$HOME/.redmine-mcp-server:/data" redmine-mcp-server
+```
+
+The host directory must be writable by the container user (UID 10001). For example,
+`/data/issues/123/attachments/456__report.pdf` maps to
+`$HOME/.redmine-mcp-server/issues/123/attachments/456__report.pdf`. For `attachFileToIssue`,
+make the source file available through a mount and pass its container path.
 
 ### JBang
 

@@ -1,0 +1,15 @@
+services:
+  redmine-mcp-server:
+    image: redmine-mcp-server:local
+    build: .
+    stdin_open: true
+    tty: false
+    environment:
+      - REDMINE_URL
+      - REDMINE_API_KEY
+      - REDMINE_MCP_WRITE_ENABLED
+    volumes:
+      - redmine-mcp-data:/data
+
+volumes:
+  redmine-mcp-data:

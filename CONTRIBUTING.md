@@ -31,6 +31,8 @@ REDMINE_URL=https://your-redmine.example.com REDMINE_API_KEY=your-key ./gradlew 
 Unit tests are Mockito-based and do not boot Spring or touch the network.
 Before opening a PR, make sure `./gradlew build` passes on your machine.
 
+For a container build and a stdio launch, see [Docker](README.md#docker).
+
 ## Project layout
 
 ```
