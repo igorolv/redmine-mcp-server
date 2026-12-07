@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.it_spectrum.ai.redmine.mcp.api.IssueMutationResult;
+import ru.it_spectrum.ai.redmine.mcp.api.IssueRelationResult;
 import ru.it_spectrum.ai.redmine.mcp.service.IssueMutationService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,6 +62,17 @@ class IssueWriteToolsTest {
 
         assertThat(ToolJsonTestSupport.stringify(result))
                 .isEqualTo("{\"issueId\":103,\"journalId\":501}");
+    }
+
+    @Test
+    void createIssueRelationReturnsStoredRelation() {
+        when(mutationService.createIssueRelation(103, 104, "blocked_by", null))
+                .thenReturn(new IssueRelationResult(17, 104, 103, "blocks", null));
+
+        var result = tools.createIssueRelation(103, 104, "blocked_by", null);
+
+        assertThat(ToolJsonTestSupport.stringify(result))
+                .isEqualTo("{\"relationId\":17,\"issueId\":104,\"issueToId\":103,\"relationType\":\"blocks\"}");
     }
 
     @Test

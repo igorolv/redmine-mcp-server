@@ -54,7 +54,7 @@ over stdin/stdout.
 
 ## Tools
 
-The server exports **32 read-only MCP tools** plus **7 write tools** by default. Set
+The server exports **32 read-only MCP tools** plus **8 write tools** by default. Set
 `REDMINE_MCP_WRITE_ENABLED=false` to remove the write tools and run fully read-only.
 
 ### User
@@ -92,11 +92,19 @@ These tools appear in `tools/list` by default; set `REDMINE_MCP_WRITE_ENABLED=fa
 |---|---|
 | `createIssue` | Creates an issue. Supports core Redmine fields and custom fields via `customFieldsJson` |
 | `updateIssue` | Partially updates the specified fields of an existing issue |
+| `createIssueRelation` | Creates a relation from `issueId` to `issueToId` and returns the stored relation, including `relationId` |
 | `addIssueNote` | Adds a note to the issue journal |
 | `attachFileToIssue` | Uploads a file from any readable local path and attaches it to the issue |
 | `createTimeEntry` | Creates a time entry for the user from `REDMINE_API_KEY`; accepts exactly one of `issueId`/`projectId`, hours, date, activity, comment, and custom fields |
 | `createWikiPage` | Creates a wiki page and rejects the request if the page already exists |
 | `updateWikiPage` | Fully replaces the wiki page text, requiring the optimistic-lock version returned by `getWikiPage` |
+
+`createIssueRelation` accepts `relates`, `blocks`, `blocked_by`, `duplicates`, `duplicated_by`,
+`precedes`, `follows`, `copied_to`, and `copied_from` as `relationType`. The Redmine values
+`blocked` and `duplicated` also work. For `precedes` and `follows`, the optional `delay` is in
+working days and Redmine may reschedule issues. The result uses the direction and type stored by
+Redmine. The API-key user needs **Manage issue relations**. Relations across projects
+also require **Allow cross-project issue relations**.
 
 Redmine itself enforces the permissions, workflow, and required-field rules of the `REDMINE_API_KEY`
 user. The MCP server introduces no additional model of "own" issues or notes. To make AI-created
@@ -242,7 +250,7 @@ The server needs `REDMINE_URL` and `REDMINE_API_KEY`; the remaining variables ar
 |---|---|
 | `REDMINE_URL` | Base URL of the Redmine instance (e.g. `https://redmine.example.com`) |
 | `REDMINE_API_KEY` | Redmine user's API key |
-| `REDMINE_MCP_WRITE_ENABLED` | Adds the `createIssue`, `updateIssue`, `addIssueNote`, `attachFileToIssue`, `createTimeEntry`, `createWikiPage`, `updateWikiPage` tools to `tools/list`; set to `false` to remove them and run read-only; defaults to `true` |
+| `REDMINE_MCP_WRITE_ENABLED` | Controls the write tools listed above. Defaults to `true`. Set to `false` to run read-only. |
 | `REDMINE_MCP_WRITE_ISSUE_DESCRIPTION_PREFIX` | Marker prepended to the description of issues created by `createIssue`; defaults to `AI_EDIT:`. Set to an empty value to disable |
 | `REDMINE_MCP_WRITE_ISSUE_NOTE_PREFIX` | Marker prepended to notes added by `addIssueNote`; empty (disabled) by default |
 | `REDMINE_MCP_WRITE_TIME_ENTRY_COMMENT_PREFIX` | Marker prepended to `createTimeEntry` comments; counts toward Redmine's 1024-character limit; empty (disabled) by default |
@@ -463,7 +471,7 @@ communicates with it via `stdin/stdout`.
 ### Access Model
 
 - The server uses the permissions of the Redmine user whose API key is set in `REDMINE_API_KEY`.
-- Seven explicitly listed write tools for issues, time entries, and wiki are available by default;
+- Eight explicitly listed write tools for issues, time entries, and wiki are available by default;
   set `REDMINE_MCP_WRITE_ENABLED=false` to run fully read-only. The server neither extends the API
   user's rights nor bypasses the Redmine workflow.
 - Accessible projects, issues, attachments, and time entries are determined by the user's permissions
@@ -614,6 +622,7 @@ Integration tests require a reachable Redmine and real test data. Unit tests exc
 │   │   ├── AttachmentContent.java
 │   │   ├── Project.java
 │   │   ├── IssueMutationResult.java        — stable result of issue write operations
+│   │   ├── IssueRelationResult.java        — stored issue relation
 │   │   ├── TimeEntryMutationResult.java    — stable result of time-entry creation
 │   │   ├── WikiMutationResult.java         — stable result of wiki-page writes
 │   │   └── ...                             — tool response DTOs and analytics DTOs
@@ -663,7 +672,7 @@ Integration tests require a reachable Redmine and real test data. Unit tests exc
 │       ├── IssueAnalyticsTools.java       — 2 issue-analytics MCP tools (blocker chain, stale)
 │       ├── IssueStructureTools.java       — 2 MCP tools: issue tree and change history
 │       ├── IssueTools.java                — 5 core issue MCP tools
-│       ├── IssueWriteTools.java           — 4 optional issue-write MCP tools
+│       ├── IssueWriteTools.java           — 5 issue-write MCP tools
 │       ├── ProjectTools.java              — 4 project MCP tools
 │       ├── ReferenceDataTools.java        — 6 reference-data MCP tools
 │       ├── ReleaseAnalyticsTools.java     — 5 release/project analytics MCP tools

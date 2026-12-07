@@ -4,6 +4,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -15,6 +17,7 @@ import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineCustomFieldValue;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineAttachment;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssue;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueMutation;
+import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueRelationMutation;
 import ru.it_spectrum.ai.redmine.mcp.config.JsonConfig;
 import ru.it_spectrum.ai.redmine.mcp.service.IssueMutationService.IssueFields;
 
@@ -103,6 +106,42 @@ class IssueMutationServiceTest {
 
         assertThat(result.issueId()).isEqualTo(123);
         verify(mutationClient).updateIssue(eq(123), any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"blocked_by, blocked, blocks", "duplicated_by, duplicated, duplicates"})
+    void shouldTranslateReverseTypeAndRefreshBothIssues(String inputType, String requestType, String storedType) {
+        var fields = new RedmineIssueRelationMutation.Fields(124, requestType, null);
+        when(mutationClient.createIssueRelation(123, fields))
+                .thenReturn(new RedmineIssue.Relation(17, 124, 123, storedType, null));
+        when(client.getIssue(123)).thenThrow(new RuntimeException("temporary read failure"));
+        var targetIssue = issue(124, "Target", null, null);
+        when(client.getIssue(124)).thenReturn(targetIssue);
+
+        var result = service.createIssueRelation(123, 124, inputType, null);
+
+        assertThat(result.relationId()).isEqualTo(17);
+        assertThat(result.issueId()).isEqualTo(124);
+        assertThat(result.issueToId()).isEqualTo(123);
+        assertThat(result.relationType()).isEqualTo(storedType);
+        verify(snapshotService).snapshotIssue(targetIssue, "POST /issues/123/relations.json");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "0, 124, relates, , must be positive",
+            "123, -1, relates, , must be positive",
+            "123, 123, relates, , must be different",
+            "123, 124, , , relationType must not be blank",
+            "123, 124, parent, , Unsupported relationType",
+            "123, 124, relates, 1, delay is only valid"
+    })
+    void shouldRejectInvalidRelationsBeforeCallingRedmine(
+            int issueId, int issueToId, String relationType, Integer delay, String error) {
+        assertThatThrownBy(() -> service.createIssueRelation(issueId, issueToId, relationType, delay))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(error);
+        verifyNoInteractions(mutationClient, client, snapshotService);
     }
 
     @Test

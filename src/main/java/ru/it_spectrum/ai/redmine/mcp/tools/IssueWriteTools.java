@@ -7,6 +7,7 @@ import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import ru.it_spectrum.ai.redmine.mcp.api.IssueMutationResult;
+import ru.it_spectrum.ai.redmine.mcp.api.IssueRelationResult;
 import ru.it_spectrum.ai.redmine.mcp.service.IssueMutationService;
 import ru.it_spectrum.ai.redmine.mcp.service.IssueMutationService.IssueFields;
 
@@ -101,6 +102,35 @@ public class IssueWriteTools {
             return result;
         } catch (RuntimeException e) {
             ToolLogger.failed(log, "updateIssue", start, e.getMessage());
+            throw e;
+        }
+    }
+
+    @McpTool(
+            description = "Link two existing issues in Redmine. For parent/subtask hierarchy, set parentIssueId " +
+            "with updateIssue. After a timeout or unclear result, check the relations in getIssue before retrying.",
+            generateOutputSchema = true,
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = false, destructiveHint = true, idempotentHint = false)
+    )
+    public IssueRelationResult createIssueRelation(
+            @McpToolParam(description = "") int issueId,
+            @McpToolParam(description = "") int issueToId,
+            @McpToolParam(description = "Direction is from issueId to issueToId. Use relates for a plain link. " +
+                    "Other types are blocks, blocked_by, duplicates, duplicated_by, precedes, follows, copied_to, " +
+                    "copied_from. Precedes and follows can reschedule the successor.")
+            String relationType,
+            @McpToolParam(description = "Working-day gap for precedes or follows", required = false) Integer delay
+    ) {
+        log.info("Tool call: createIssueRelation (issueId={}, issueToId={}, relationType={}, delay={})",
+                issueId, issueToId, relationType, delay);
+        long start = System.nanoTime();
+        try {
+            var result = mutationService.createIssueRelation(issueId, issueToId, relationType, delay);
+            ToolLogger.completed(log, "createIssueRelation", start);
+            return result;
+        } catch (RuntimeException e) {
+            ToolLogger.failed(log, "createIssueRelation", start, e.getMessage());
             throw e;
         }
     }

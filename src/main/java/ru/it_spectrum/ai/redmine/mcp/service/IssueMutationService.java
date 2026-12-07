@@ -5,11 +5,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import ru.it_spectrum.ai.redmine.mcp.api.IssueMutationResult;
+import ru.it_spectrum.ai.redmine.mcp.api.IssueRelationResult;
 import ru.it_spectrum.ai.redmine.mcp.client.RedmineClient;
 import ru.it_spectrum.ai.redmine.mcp.client.RedmineMutationClient;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineAttachment;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssue;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueMutation;
+import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueRelationMutation;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -63,6 +65,39 @@ public class IssueMutationService {
         mutationClient.updateIssue(issueId, fields);
         refreshAfterWrite(issueId, "PUT /issues/%d.json".formatted(issueId));
         return result(issueId, null, null);
+    }
+
+    public IssueRelationResult createIssueRelation(int issueId, int issueToId, String relationType, Integer delay) {
+        if (issueId <= 0 || issueToId <= 0) {
+            throw new IllegalArgumentException("issueId and issueToId must be positive");
+        }
+        if (issueId == issueToId) {
+            throw new IllegalArgumentException("issueId and issueToId must be different");
+        }
+        requireText(relationType, "relationType");
+        String redmineType = switch (relationType) {
+            case "relates", "blocks", "blocked", "duplicates", "duplicated", "precedes", "follows",
+                 "copied_to", "copied_from" -> relationType;
+            case "blocked_by" -> "blocked";
+            case "duplicated_by" -> "duplicated";
+            default -> throw new IllegalArgumentException("Unsupported relationType: " + relationType);
+        };
+        if (delay != null && !redmineType.equals("precedes") && !redmineType.equals("follows")) {
+            throw new IllegalArgumentException("delay is only valid for precedes and follows");
+        }
+
+        var created = mutationClient.createIssueRelation(issueId,
+                new RedmineIssueRelationMutation.Fields(issueToId, redmineType, delay));
+        if (created == null || created.id() <= 0 || created.issueId() <= 0 || created.issueToId() <= 0
+                || created.relationType() == null || created.relationType().isBlank()) {
+            throw new ResourceUnavailableException("Created relation response for issue #%d".formatted(issueId));
+        }
+
+        String source = "POST /issues/%d/relations.json".formatted(issueId);
+        refreshAfterWrite(issueId, source);
+        refreshAfterWrite(issueToId, source);
+        return new IssueRelationResult(created.id(), created.issueId(), created.issueToId(),
+                created.relationType(), created.delay());
     }
 
     public IssueMutationResult addIssueNote(int issueId, String notes) {

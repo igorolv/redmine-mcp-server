@@ -8,6 +8,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineCustomFieldValue;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueMutation;
+import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineIssueRelationMutation;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineTimeEntryMutation;
 import ru.it_spectrum.ai.redmine.mcp.client.model.RedmineWikiPageMutation;
 import ru.it_spectrum.ai.redmine.mcp.config.JsonConfig;
@@ -27,7 +28,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
+import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 import static org.springframework.test.json.JsonCompareMode.STRICT;
 
 class RedmineMutationClientTest {
@@ -76,6 +79,47 @@ class RedmineMutationClientTest {
 
         client.updateIssue(123, fields);
 
+        server.verify();
+    }
+
+    @Test
+    void shouldCreateIssueRelationWithDelayAndReadStoredDirection() {
+        var fields = new RedmineIssueRelationMutation.Fields(124, "follows", 2);
+        server.expect(once(), requestTo("http://redmine.test/issues/123/relations.json"))
+                .andExpect(method(POST))
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                        {"relation":{"issue_to_id":124,"relation_type":"follows","delay":2}}
+                        """, STRICT))
+                .andRespond(withStatus(CREATED).contentType(MediaType.APPLICATION_JSON).body("""
+                        {"relation":{"id":17,"issue_id":124,"issue_to_id":123,"relation_type":"precedes","delay":2}}
+                        """));
+
+        var relation = client.createIssueRelation(123, fields);
+
+        assertThat(relation.id()).isEqualTo(17);
+        assertThat(relation.issueId()).isEqualTo(124);
+        assertThat(relation.issueToId()).isEqualTo(123);
+        assertThat(relation.relationType()).isEqualTo("precedes");
+        assertThat(relation.delay()).isEqualTo(2);
+        server.verify();
+    }
+
+    @Test
+    void shouldOmitUnsetDelayAndExposeRelationValidationError() {
+        var fields = new RedmineIssueRelationMutation.Fields(124, "relates", null);
+        server.expect(once(), requestTo("http://redmine.test/issues/123/relations.json"))
+                .andExpect(method(POST))
+                .andExpect(content().json("""
+                        {"relation":{"issue_to_id":124,"relation_type":"relates"}}
+                        """, STRICT))
+                .andRespond(withStatus(UNPROCESSABLE_CONTENT).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"errors\":[\"Related issue is not in the same project\"]}"));
+
+        assertThatThrownBy(() -> client.createIssueRelation(123, fields))
+                .isInstanceOf(RedmineMutationException.class)
+                .hasMessageContaining("HTTP 422")
+                .hasMessageContaining("Related issue is not in the same project");
         server.verify();
     }
 
